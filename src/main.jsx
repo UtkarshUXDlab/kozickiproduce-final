@@ -13,7 +13,6 @@ import {
   UserRound,
   Package,
   Compass,
-  CalendarDays,
   ShoppingBasket,
   ArrowRight,
   MapPin,
@@ -22,26 +21,21 @@ import {
   X,
   Plus,
   Mail,
-  Sun,
 } from "lucide-react";
 import { photo, crops, groups, contacts, address } from "./farm";
 import "@fontsource-variable/dm-sans";
 import "@fontsource/fraunces/latin-600.css";
 import "@fontsource/fraunces/latin-600-italic.css";
 import { catalog, findCrop, lines, money, today, useLocal } from "./model";
-import {
-  Row,
-  Quantity,
-  Basket,
-  Orders,
-  Profile,
-  Alerts,
-  Calendar,
-  Demo,
-} from "./Buyer";
-import { Tour, Explore, Saved, Compare, Detail } from "./Discover";
+import { Quantity } from "./Quantity";
+import { Row, Basket, Orders, Profile, Alerts, Demo } from "./Buyer";
+import { Tour, Explore, Saved, Compare } from "./Discover";
 import "./style.css";
 import "./buyer.css";
+import { Showcase, SeasonShelf, Harvest, Product } from "./Harvest";
+import { Wholesale, blankQuote } from "./Wholesale";
+import { total } from "./model";
+import "./showcase.css";
 
 const pages = [
   ["Home", House],
@@ -198,7 +192,91 @@ function App() {
     [savedOnly, only] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(new Date().getMonth() + 1),
     [currentList, setCurrentList] = useState("");
+  const [watch, setWatch] = useLocal("watch", []);
+  const [draft, setDraft] = useLocal("wholesale", blankQuote);
+  const [quotes, setQuotes] = useLocal("quotes", []);
+  const [stage, setStage] = useState(0),
+    [orderTab, setOrderTab] = useState("Orders");
+  const [searches, setSearches] = useLocal("searches", []);
+  const top = () => content.current?.scrollTo(0, 0);
+  function remember(value) {
+    const term = value.trim().slice(0, 48);
+    if (term)
+      setSearches((old) =>
+        [term, ...old.filter((v) => v !== term)].slice(0, 4),
+      );
+  }
+  function track(c) {
+    const exists = watch.includes(c.id);
+    setWatch(exists ? watch.filter((id) => id !== c.id) : [...watch, c.id]);
+    if (!exists)
+      setUpdates((old) => [
+        {
+          title: c.name + " · " + c.season,
+          body: "Tracking this crop. Add a calendar reminder in the harvest guide.",
+          page: "Calendar",
+        },
+        ...old,
+      ]);
+    if (!detail)
+      notify(exists ? "Tracking removed" : "Tracking in Notifications");
+  }
+  function bulk(c) {
+    setDraft((old) => ({
+      ...old,
+      business: old.business || person.business || "",
+      items:
+        c && !old.items[c.id]
+          ? { ...old.items, [c.id]: { qty: 5, size: 1 } }
+          : old.items,
+    }));
+    setStage(0);
+    go("Wholesale");
+  }
+  function saveQuote(stats) {
+    const q = {
+      ...draft,
+      ...stats,
+      id: "KQ-" + String(quotes.length + 1).padStart(4, "0"),
+    };
+    setQuotes([q, ...quotes]);
+    setDraft(blankQuote);
+    setOrderTab("Quotes");
+    go("Orders");
+    setUpdates((old) => [
+      {
+        title: q.id + " · Draft ready",
+        body: "Review your wholesale estimate or prepare an inquiry.",
+        page: "Orders",
+        quotes: true,
+      },
+      ...old,
+    ]);
+    notify("Quote saved · Nothing sent");
+  }
+  function reuse(q) {
+    if (
+      Object.keys(draft.items).length &&
+      !window.confirm("Replace your current wholesale draft?")
+    )
+      return;
+    setDraft({
+      items: q.items,
+      date: q.date >= today() ? q.date : "",
+      weeks: q.weeks,
+      note: q.note,
+      business: q.business,
+    });
+    setStage(0);
+    go("Wholesale");
+  }
   function back() {
+    if (page === "Wholesale" && stage > 0) {
+      setStage(stage - 1);
+      top();
+      return;
+    }
+
     const prior = trail.current.pop();
     if (!prior) return go("Home");
     setPage(prior.page);
@@ -236,6 +314,10 @@ function App() {
   const units = lines(cart).reduce((n, c) => n + c.q, 0);
   const unread = updates.filter((a) => !a.read).length;
   function adjust(id, q) {
+    if (q === 0 && lines(cart).length === 1) {
+      setDate("");
+      setNote("");
+    }
     setCart((old) => {
       const next = { ...old };
       if (q > 0) next[id] = Math.min(q, 99);
@@ -246,6 +328,7 @@ function App() {
   function addList(ids) {
     const next = { ...cart };
     ids.forEach((id) => (next[id] = Math.min((next[id] || 0) + 1, 99)));
+    if (ids.some((id) => cart[id] === 99)) notify("Basket limit · 99 per crop");
     setCart(next);
     go("Basket");
   }
@@ -274,6 +357,14 @@ function App() {
       cart,
       date,
       note,
+      snapshot: lines(cart).map(({ id, name, price, pack, q }) => ({
+        id,
+        name,
+        price,
+        pack,
+        q,
+      })),
+      amount: total(cart),
       status: "Planned",
       created: today(),
       id: "KP-" + String(orders.length + 1).padStart(4, "0"),
@@ -283,6 +374,7 @@ function App() {
     setCart({});
     setDate("");
     setNote("");
+    setOrderTab("Orders");
     go("Orders");
     notify("Demo order saved on this device");
   }
@@ -299,9 +391,14 @@ function App() {
     );
     setCart(next);
     go("Basket");
-    notify("Items added to basket");
+    notify(
+      lines(o.cart).some((c) => (cart[c.id] || 0) + c.q > 99)
+        ? "Basket limit · 99 per crop"
+        : "Items added to basket",
+    );
   }
   function openCrop(c) {
+    if (page === "Explore") remember(query);
     show(c);
     setRecent([c.id, ...recent.filter((id) => id !== c.id)].slice(0, 4));
   }
@@ -378,6 +475,23 @@ function App() {
   );
 
   const store = {
+    watch,
+    track,
+    openCrop,
+    bulk,
+    draft,
+    setDraft,
+    quotes,
+    saveQuote,
+    reuse,
+    stage,
+    setStage,
+    orderTab,
+    setOrderTab,
+    top,
+    searches,
+    remember,
+    setSearches,
     sort,
     sortBy,
     filters,
@@ -472,44 +586,8 @@ function App() {
       <main ref={content} key={page} className="wrap">
         {page === "Home" && (
           <>
-            <section
-              className="hero"
-              style={{
-                backgroundImage:
-                  "linear-gradient(90deg,rgba(5,28,14,.83),rgba(8,26,12,.46) 42%,transparent 75%),url(" +
-                  photo("hero") +
-                  ")",
-              }}
-            >
-              <div className="label flex items-center gap-1">
-                <MapPin size={15} />
-                Norfolk County, ON
-              </div>
-              <h1>
-                Fresh from
-                <br />
-                <em>our fields.</em>
-              </h1>
-              <button className="cta gold" onClick={browse}>
-                Browse produce <ArrowRight />
-              </button>
-            </section>
-            <div className="perks grid grid-cols-2 gap-2">
-              <button onClick={() => go("Our Farm")}>
-                <Tractor />
-                <span>
-                  Family grown<small>Three generations</small>
-                </span>
-                <ChevronRight />
-              </button>
-              <button onClick={() => go("Contact")}>
-                <Sprout />
-                <span>
-                  Farm direct<small>Talk to a grower</small>
-                </span>
-                <ChevronRight />
-              </button>
-            </div>
+            <Showcase s={store} />
+            <SeasonShelf s={store} />
             <div className="heading">
               <h2>Explore produce</h2>
               <div className="rail-controls">
@@ -552,26 +630,22 @@ function App() {
                 </button>
               ))}
             </div>
-            <div className="label mt-5 flex gap-1.5 items-center">
-              <Sun size={17} />
-              Farm favourites
-            </div>
-            <div className="heading featured">
-              <h2>Featured produce</h2>
+            <div className="heading">
+              <h2>Farm favourites</h2>
               <button onClick={browse}>
                 View all <ArrowRight />
               </button>
             </div>
             {cards(catalog.slice(0, 2))}
             <Demo />
-            <div className="panel">
+            <section className="panel">
               <Row
-                icon={CalendarDays}
-                title="Seasonal guide"
-                sub="Plan your pickup by month"
-                onClick={() => go("Calendar")}
+                icon={Tractor}
+                title="Meet your growers"
+                sub="Contact the Kozicki family"
+                onClick={() => go("Contact")}
               />
-            </div>
+            </section>
             <div className="heading">
               <h2>More from the farm</h2>
               <button onClick={browse}>
@@ -612,6 +686,7 @@ function App() {
           "Basket",
           "Compare",
           "Review",
+          "Wholesale",
         ].includes(page) && (
           <button className="back" onClick={back}>
             <ChevronLeft size={16} />
@@ -621,7 +696,8 @@ function App() {
         {page === "Explore" && <Explore store={store} />}
         {page === "Saved" && <Saved store={store} />}
         {page === "Compare" && <Compare store={store} />}
-        {page === "Calendar" && <Calendar store={store} />}
+        {page === "Calendar" && <Harvest s={store} />}
+        {page === "Wholesale" && <Wholesale s={store} />}
         {page === "Alerts" && <Alerts store={store} />}
         {page === "Profile" && <Profile store={store} />}
         {page === "Orders" && <Orders store={store} />}
@@ -671,6 +747,18 @@ function App() {
             </button>
           </div>
         )}
+      {units > 0 &&
+        !compare.length &&
+        ["Home", "Explore", "Saved", "Calendar"].includes(page) && (
+          <button className="quick-cart" onClick={() => go("Basket")}>
+            <ShoppingBasket size={18} />
+            <span>View basket · {units}</span>
+            <strong>
+              {money(total(cart))} <small>DEMO</small>
+            </strong>
+            <ArrowRight size={17} />
+          </button>
+        )}
       <nav aria-label="Main tabs">
         {pages.map(([name, Icon]) => (
           <button
@@ -693,7 +781,7 @@ function App() {
           if (e.target === dialog.current) dialog.current.close();
         }}
       >
-        {detail && <Detail store={store} c={detail} />}{" "}
+        {detail && <Product s={store} c={detail} />}{" "}
       </dialog>
     </>
   );

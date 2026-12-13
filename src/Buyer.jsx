@@ -1,9 +1,8 @@
+import { WatchList } from "./Harvest";
+import { QuoteRecord, seasonWarning } from "./Wholesale";
 import React, { useState } from "react";
 import {
   Check,
-  Minus,
-  Plus,
-  Trash2,
   Mail,
   ChevronRight,
   ArrowRight,
@@ -17,30 +16,10 @@ import {
   RotateCcw,
   ClipboardList,
 } from "lucide-react";
-import { lines, total, money, today, inquiry, months, catalog } from "./model";
+import { lines, total, money, today, inquiry } from "./model";
 import { photo, address } from "./farm";
 
-export function Quantity({ crop, cart, adjust }) {
-  const q = cart[crop.id] || 0;
-  return (
-    <div className="quantity">
-      <button
-        aria-label={"Decrease " + crop.name}
-        onClick={() => adjust(crop.id, q - 1)}
-      >
-        {q === 1 ? <Trash2 /> : <Minus />}
-      </button>
-      <strong>{q}</strong>
-      <button
-        aria-label={"Increase " + crop.name}
-        disabled={q >= 99}
-        onClick={() => adjust(crop.id, q + 1)}
-      >
-        <Plus />
-      </button>
-    </div>
-  );
-}
+import { Quantity } from "./Quantity";
 export function Row({ icon: Icon, title, sub, onClick }) {
   return (
     <button className="row" onClick={onClick}>
@@ -63,13 +42,13 @@ export function Demo() {
     </p>
   );
 }
-function Summary({ cart }) {
+function Summary({ cart, amount }) {
   return (
     <div className="summary">
       <span>
         Demo total <small>CAD</small>
       </span>
-      <strong>{money(total(cart))}</strong>
+      <strong>{money(amount ?? total(cart))}</strong>
     </div>
   );
 }
@@ -102,6 +81,16 @@ export function Basket({ store: s, review }) {
         <Summary cart={cart} />
       </div>
       <Demo />
+      {seasonWarning(items, date)}
+      {!review && (
+        <button className="bulk-link" onClick={() => s.bulk()}>
+          <Package size={20} />
+          <span>
+            Buying in bulk?<small>Import this basket in Wholesale</small>
+          </span>
+          <ChevronRight size={17} />
+        </button>
+      )}
       {review ? (
         <>
           <div className="panel">
@@ -175,80 +164,135 @@ export function Orders({ store: s }) {
   );
   return (
     <>
-      <h1>My orders</h1>
-      <p className="hint">Pickup simulations saved on this device.</p>
-      <div className="chips">
-        {["All", "Planned", "Collected", "Cancelled"].map((f) => (
-          <button key={f} aria-pressed={filter === f} onClick={() => set(f)}>
-            {f}
+      <h1>Orders & quotes</h1>
+      <div className="seg">
+        {["Orders", "Quotes"].map((tab) => (
+          <button
+            key={tab}
+            aria-pressed={tab === s.orderTab}
+            onClick={() => s.setOrderTab(tab)}
+          >
+            {tab} ({tab === "Quotes" ? s.quotes.length : s.orders.length})
           </button>
         ))}
       </div>
-      {!filtered.length &&
-        s.empty(
-          "No " +
-            (filter === "All" ? "" : filter.toLowerCase() + " ") +
-            "orders",
-          "Plan a pickup from the produce catalog.",
-        )}
-      {filtered.map((o) => (
-        <article key={o.id} className="panel order">
-          <div className="between">
-            <strong>{o.id}</strong>
-            <span className="pill">{o.status}</span>
-          </div>
-          <small>
-            Demo · {o.created} · Pickup {o.date || "to be arranged"}
-          </small>
-          {lines(o.cart).map((c) => (
-            <div key={c.id} className="line">
-              <img src={photo(c.id)} alt="" />
-              <div className="grow">
-                {c.name}
-                <small>
-                  {c.q} × {c.pack}
-                </small>
-              </div>
-              {money(c.price * c.q)}
+      {s.orderTab === "Quotes" ? (
+        <>
+          <button className="cta wide mb-4" onClick={() => s.bulk()}>
+            <Package />
+            {Object.keys(s.draft.items).length
+              ? "Continue quote"
+              : "Build a quote"}
+          </button>
+          {s.quotes.length ? (
+            s.quotes.map((q) => <QuoteRecord key={q.id} q={q} s={s} />)
+          ) : (
+            <div className="panel">
+              <h3>Plan your first bulk pickup</h3>
+              <p>
+                Choose packs, preview volume discounts and save a draft here.
+              </p>
             </div>
-          ))}
-          {o.note && <p className="hint">{o.note}</p>}
-          <Summary cart={o.cart} />
-          <div className="between mt-3">
-            <button className="mini" onClick={() => s.repeat(o)}>
-              <RotateCcw />
-              Reorder
-            </button>
-            {o.status === "Planned" && (
-              <button className="mini" onClick={() => s.status(o, "Collected")}>
-                <Check />
-                Mark collected
-              </button>
-            )}
-          </div>
-          {o.status === "Planned" &&
-            (confirm === o.id ? (
-              <div className="between mt-3">
-                <button className="mini" onClick={() => ask(null)}>
-                  Keep order
-                </button>
-                <button
-                  className="danger"
-                  onClick={() => {
-                    s.status(o, "Cancelled");
-                    ask(null);
-                  }}
-                >
-                  Confirm cancellation
-                </button>
-              </div>
-            ) : (
-              <button className="danger mt-4" onClick={() => ask(o.id)}>
-                Cancel demo order
+          )}
+        </>
+      ) : (
+        <>
+          <p className="hint">Pickup simulations saved on this device.</p>
+          <div className="chips">
+            {["All", "Planned", "Collected", "Cancelled"].map((f) => (
+              <button
+                key={f}
+                aria-pressed={filter === f}
+                onClick={() => set(f)}
+              >
+                {f}
               </button>
             ))}
-        </article>
-      ))}
+          </div>
+          {!filtered.length &&
+            s.empty(
+              "No " +
+                (filter === "All" ? "" : filter.toLowerCase() + " ") +
+                "orders",
+              "Plan a pickup from the produce catalog.",
+            )}
+          {filtered.map((o) => (
+            <article key={o.id} className="panel order">
+              <div className="between">
+                <strong>{o.id}</strong>
+                <span className="pill">{o.status}</span>
+              </div>
+              <small>
+                Demo · {o.created} · Pickup {o.date || "to be arranged"}
+              </small>
+              <div className="timeline">
+                {[
+                  "Created",
+                  "Planned",
+                  o.status === "Cancelled" ? "Cancelled" : "Collected",
+                ].map((v, i) => (
+                  <span
+                    key={v}
+                    className={i < 2 || o.status !== "Planned" ? "done" : ""}
+                  >
+                    {v}
+                  </span>
+                ))}
+              </div>
+              {(o.snapshot || lines(o.cart)).map((c) => (
+                <div key={c.id} className="line">
+                  <img src={photo(c.id)} alt="" />
+                  <div className="grow">
+                    {c.name}
+                    <small>
+                      {c.q} × {c.pack}
+                    </small>
+                  </div>
+                  {money(c.price * c.q)}
+                </div>
+              ))}
+              {o.note && <p className="hint">{o.note}</p>}
+              <Summary cart={o.cart} amount={o.amount} />
+              <div className="between mt-3">
+                <button className="mini" onClick={() => s.repeat(o)}>
+                  <RotateCcw />
+                  Reorder
+                </button>
+                {o.status === "Planned" && (
+                  <button
+                    className="mini"
+                    onClick={() => s.status(o, "Collected")}
+                  >
+                    <Check />
+                    Mark collected
+                  </button>
+                )}
+              </div>
+              {o.status === "Planned" &&
+                (confirm === o.id ? (
+                  <div className="between mt-3">
+                    <button className="mini" onClick={() => ask(null)}>
+                      Keep order
+                    </button>
+                    <button
+                      className="danger"
+                      onClick={() => {
+                        s.status(o, "Cancelled");
+                        ask(null);
+                      }}
+                    >
+                      Confirm cancellation
+                    </button>
+                  </div>
+                ) : (
+                  <button className="danger mt-4" onClick={() => ask(o.id)}>
+                    Cancel demo order
+                  </button>
+                ))}
+            </article>
+          ))}
+        </>
+      )}
     </>
   );
 }
@@ -333,7 +377,7 @@ export function Profile({ store: s }) {
         />
         <Row
           icon={CalendarDays}
-          title="Seasonal guide"
+          title="Harvest guide"
           onClick={() => go("Calendar")}
         />
         <Row
@@ -346,6 +390,7 @@ export function Profile({ store: s }) {
           title="Contact & directions"
           onClick={() => go("Contact")}
         />
+        <Row icon={Package} title="Wholesale quote" onClick={() => s.bulk()} />
         <Row icon={BookOpen} title="Replay app tour" onClick={s.tour} />
       </section>
       <p className="hint">
@@ -355,52 +400,8 @@ export function Profile({ store: s }) {
     </>
   );
 }
-export function Calendar({ store: s }) {
-  const { calendarMonth: month, setCalendarMonth: set } = s;
-  const available = catalog.filter((c) => c.available(month));
-  return (
-    <>
-      <h1>Seasonal guide</h1>
-      <p className="hint">
-        Typical Ontario availability. Weather and varieties can shift these
-        dates. Ask Kozicki about current stock.
-      </p>
-      <div className="months">
-        {months.map((m, i) => (
-          <button
-            key={m}
-            aria-pressed={month === i + 1}
-            onClick={() => set(i + 1)}
-          >
-            {m}
-          </button>
-        ))}
-      </div>
-      <div className="heading">
-        <h2>{months[month - 1]} picks</h2>
-        <span>
-          {available.length} {available.length === 1 ? "crop" : "crops"}
-        </span>
-      </div>
-      {available.length ? (
-        s.cards(available)
-      ) : (
-        <div className="panel">
-          No listed crops for this month. Try July or September.
-        </div>
-      )}
-      <a
-        className="plain"
-        href="https://www.ontario.ca/foodland/page/availability-guide"
-        target="_blank"
-        rel="noreferrer"
-      >
-        Foodland Ontario guide <ArrowRight />
-      </a>
-    </>
-  );
-}
 export function Alerts({ store: s }) {
+  const [tab, change] = useState("All");
   return (
     <>
       <div className="between">
@@ -419,34 +420,53 @@ export function Alerts({ store: s }) {
       <p className="hint">
         Planning tips and demo order updates on this device.
       </p>
-      {s.updates.map((a, i) => (
-        <button
-          className="panel notice"
-          key={i}
-          onClick={() => {
-            s.setUpdates(
-              s.updates.map((x, j) => (i === j ? { ...x, read: true } : x)),
-            );
-            s.go(a.page);
-          }}
-        >
-          <i>
-            {a.page === "Orders" ? (
-              <Package />
-            ) : a.page === "Calendar" ? (
-              <CalendarDays />
-            ) : (
-              <ClipboardList />
-            )}
-          </i>
-          <div className="grow">
-            <strong>{a.title}</strong>
-            {!a.read && <span className="dot" />}
-            <small>{a.body}</small>
-          </div>
-          <ChevronRight />
-        </button>
-      ))}
+      <div className="seg">
+        {["All", "Harvest", "Orders"].map((g) => (
+          <button key={g} aria-pressed={tab === g} onClick={() => change(g)}>
+            {g}
+          </button>
+        ))}
+      </div>
+      {tab !== "Orders" && <WatchList s={s} />}
+      {tab === "Orders" && !s.updates.some((a) => a.page === "Orders") && (
+        <p>Order and quote updates will appear here.</p>
+      )}
+      {s.updates.map(
+        (a, i) =>
+          (tab === "All" ||
+            (tab === "Harvest"
+              ? a.page === "Calendar"
+              : a.page === "Orders")) && (
+            <button
+              className="panel notice"
+              key={i}
+              onClick={() => {
+                s.setUpdates(
+                  s.updates.map((x, j) => (i === j ? { ...x, read: true } : x)),
+                );
+                if (a.page === "Orders")
+                  s.setOrderTab(a.quotes ? "Quotes" : "Orders");
+                s.go(a.page);
+              }}
+            >
+              <i>
+                {a.page === "Orders" ? (
+                  <Package />
+                ) : a.page === "Calendar" ? (
+                  <CalendarDays />
+                ) : (
+                  <ClipboardList />
+                )}
+              </i>
+              <div className="grow">
+                <strong>{a.title}</strong>
+                {!a.read && <span className="dot" />}
+                <small>{a.body}</small>
+              </div>
+              <ChevronRight />
+            </button>
+          ),
+      )}
     </>
   );
 }

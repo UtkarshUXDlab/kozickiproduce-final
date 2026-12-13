@@ -25,6 +25,8 @@ export const catalog = crops.map((c) => {
     price,
     pack,
     use,
+    start,
+    end,
     season: months[start - 1] + " – " + months[end - 1],
     available: (m) =>
       !m || (end >= start ? m >= start && m <= end : m >= start || m <= end),

@@ -30,3 +30,9 @@ The interface uses a single scrolling screen, five bottom tabs and a product det
 - For a phone installation preview, serve the entire dist directory over HTTPS at its own site or subdirectory, keeping index.html, app.webmanifest, sw.js and all PNG icons together. Open the directory URL, then use the phone browser's Install app or Add to Home Screen option. The standalone HTML also runs directly from disk without the installation features.
 - Use fictional buyer details when presenting. Profile, lists, notes and order data are local to one browser. Clearing site data resets the demo. Use an approved backend and authenticated accounts before accepting real orders.
 # kozickiproduce-final
+
+## Seasonal and wholesale showcase
+
+In Home, open Harvest guide and select a month or plan a week. Use the bell to follow a crop locally. Add to calendar exports a reminder for the first day of the next typical opening month. The guide uses month-level Ontario data, with no live inventory or confirmed harvest dates.
+
+Transfer the week start to Wholesale. For a sample quote, select five Roma Tomato cases and four bundles of five Sweet Corn packs. With four weekly pickups the estimate is CAD 972. The five-pack minimum, volume discounts of 5% at ten packs and 10% at twenty-five packs, pickup options and prices are illustrative. Orders → Quotes stores drafts in the current browser. Use Summary to download an estimate, or open the email draft to ask the farm for actual pricing. No request is sent by the app.

@@ -4,8 +4,6 @@ import {
   ArrowLeft,
   Search,
   SlidersHorizontal,
-  Heart,
-  Scale,
   Check,
   Plus,
   X,
@@ -17,7 +15,7 @@ import {
 } from "lucide-react";
 import { photo, groups } from "./farm";
 import { findCrop, months, money, catalog } from "./model";
-import { Demo, Quantity } from "./Buyer";
+import { Demo } from "./Buyer";
 const slides = [
   [
     "hero",
@@ -38,7 +36,7 @@ const slides = [
     "Farm pickup",
     "Build a basket",
     "for your business.",
-    "Try a demo pickup order or draft a price inquiry for the farm. You decide when to send it.",
+    "Build a wholesale quote, plan weekly pickups or try a demo order. You decide when to contact the farm.",
   ],
 ];
 export function Tour({ brand, finish }) {
@@ -141,7 +139,7 @@ export function Explore({ store: s }) {
         <h1>Explore</h1>
         <button onClick={() => s.go("Calendar")} className="mini">
           <CalendarDays />
-          Seasonal guide
+          Harvest guide
         </button>
       </div>
       <div className="flex gap-2">
@@ -151,6 +149,12 @@ export function Explore({ store: s }) {
             type="search"
             placeholder="Search crops, uses or packs"
             aria-label="Search crops"
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                s.remember(query);
+                e.currentTarget.blur();
+              }
+            }}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -165,6 +169,31 @@ export function Explore({ store: s }) {
           <SlidersHorizontal />
         </button>
       </div>
+      {!query && s.searches.length > 0 && (
+        <div className="recent">
+          <small>Recent</small>
+          {s.searches.map((term) => (
+            <button key={term} onClick={() => setQuery(term)}>
+              {term}
+            </button>
+          ))}
+          <button
+            aria-label="Clear recent searches"
+            onClick={() => s.setSearches([])}
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+      {query && items.length > 0 && (
+        <div className="recent">
+          {items.slice(0, 3).map((c) => (
+            <button key={c.id} onClick={() => s.openCrop(c)}>
+              {c.name}
+            </button>
+          ))}
+        </div>
+      )}
       {filters && (
         <div className="panel field mt-3">
           <label>
@@ -233,80 +262,6 @@ export function Explore({ store: s }) {
       )}
       <Demo />
     </>
-  );
-}
-export function Detail({ store: s, c }) {
-  const inCart = s.cart[c.id];
-  return (
-    <div>
-      <img
-        className="h-52 object-cover w-full"
-        src={photo(c.id)}
-        alt={c.name}
-      />
-      <button className="heart" aria-label="Close" onClick={s.close}>
-        <X />
-      </button>
-      <div className="p-5">
-        <div className="label mb-2">{c.group}</div>
-        <div className="between">
-          <h2>{c.name}</h2>
-          <button
-            className="mini"
-            aria-label="Save crop"
-            aria-pressed={s.saved.includes(c.id)}
-            onClick={() => s.save(c.id)}
-          >
-            <Heart fill={s.saved.includes(c.id) ? "currentColor" : "none"} />
-          </button>
-        </div>
-        <p>{c.description}</p>
-        <div className="facts">
-          <div>
-            Ontario season<strong>{c.season}</strong>
-          </div>
-          <div>
-            Sample pack<strong>{c.pack}</strong>
-          </div>
-          <div>
-            Best for<strong>{c.use}</strong>
-          </div>
-          <div>
-            Demo price<strong>{money(c.price)} CAD</strong>
-          </div>
-        </div>
-        <p className="hint">
-          Seasonal guide only. Ask the farm about availability.
-        </p>
-        <div className="between gap-2">
-          {inCart ? (
-            <Quantity crop={c} cart={s.cart} adjust={s.adjust} />
-          ) : (
-            <button
-              className="mini"
-              aria-pressed={s.compare.includes(c.id)}
-              onClick={() => s.toggleCompare(c.id)}
-            >
-              <Scale />
-              Compare
-            </button>
-          )}
-          <button
-            className="cta grow"
-            onClick={() => {
-              if (inCart) s.go("Basket");
-              else s.adjust(c.id, 1);
-            }}
-          >
-            <ShoppingBasket />
-            {inCart ? "View basket" : "Add to basket"}
-          </button>
-        </div>
-        <button className="plain" onClick={() => s.go("Calendar")}>
-          Open seasonal guide <ArrowRight />
-        </button>
-      </div>
-    </div>
   );
 }
 export function Compare({ store: s }) {
