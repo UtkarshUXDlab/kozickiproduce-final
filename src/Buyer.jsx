@@ -1,3 +1,5 @@
+import { FilterSlider } from "./FilterSlider";
+import { PickupSlots, OrderProgress } from "./Pickup";
 import { WatchList } from "./Harvest";
 import { QuoteRecord, seasonWarning } from "./Wholesale";
 import React, { useState } from "react";
@@ -10,11 +12,12 @@ import {
   Tractor,
   Phone,
   CalendarDays,
-  BookOpen,
   Package,
   Bell,
   RotateCcw,
   ClipboardList,
+  LogOut,
+  Trash2,
 } from "lucide-react";
 import { lines, total, money, today, inquiry } from "./model";
 import { photo, address } from "./farm";
@@ -96,7 +99,10 @@ export function Basket({ store: s, review }) {
           <div className="panel">
             <h3>Farm pickup</h3>
             <p>{address}</p>
-            <strong>{date || "Date to be arranged"}</strong>
+            <strong>
+              {date || "Date to be arranged"}
+              {date && s.slot ? " · " + s.slot : ""}
+            </strong>
             {note && <p className="whitespace-pre-wrap">{note}</p>}
             <small>
               {person.name || "Guest buyer"} {person.business}
@@ -122,9 +128,13 @@ export function Basket({ store: s, review }) {
                 type="date"
                 min={today()}
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={(e) => {
+                  setDate(e.target.value);
+                  s.setSlot("");
+                }}
               />
             </label>
+            <PickupSlots s={s} />
             <label>
               Notes for the farm
               <textarea
@@ -143,7 +153,10 @@ export function Basket({ store: s, review }) {
               <button className="cta wide" onClick={() => go("Review")}>
                 Review demo order <ArrowRight />
               </button>
-              <a className="plain" href={inquiry(cart, date, note, person)}>
+              <a
+                className="plain"
+                href={inquiry(cart, date, note, person, s.slot)}
+              >
                 <Mail /> Draft a real price inquiry
               </a>
               <small className="block text-center">
@@ -198,17 +211,19 @@ export function Orders({ store: s }) {
       ) : (
         <>
           <p className="hint">Pickup simulations saved on this device.</p>
-          <div className="chips">
-            {["All", "Planned", "Collected", "Cancelled"].map((f) => (
-              <button
-                key={f}
-                aria-pressed={filter === f}
-                onClick={() => set(f)}
-              >
-                {f}
-              </button>
-            ))}
-          </div>
+          <FilterSlider
+            label="Order status"
+            options={[
+              "All",
+              "Planned",
+              "Packing",
+              "Ready",
+              "Collected",
+              "Cancelled",
+            ]}
+            value={filter}
+            onChange={set}
+          />
           {!filtered.length &&
             s.empty(
               "No " +
@@ -224,21 +239,9 @@ export function Orders({ store: s }) {
               </div>
               <small>
                 Demo · {o.created} · Pickup {o.date || "to be arranged"}
+                {o.slot ? " · " + o.slot : ""}
               </small>
-              <div className="timeline">
-                {[
-                  "Created",
-                  "Planned",
-                  o.status === "Cancelled" ? "Cancelled" : "Collected",
-                ].map((v, i) => (
-                  <span
-                    key={v}
-                    className={i < 2 || o.status !== "Planned" ? "done" : ""}
-                  >
-                    {v}
-                  </span>
-                ))}
-              </div>
+              <OrderProgress order={o} s={s} />
               {(o.snapshot || lines(o.cart)).map((c) => (
                 <div key={c.id} className="line">
                   <img src={photo(c.id)} alt="" />
@@ -258,17 +261,8 @@ export function Orders({ store: s }) {
                   <RotateCcw />
                   Reorder
                 </button>
-                {o.status === "Planned" && (
-                  <button
-                    className="mini"
-                    onClick={() => s.status(o, "Collected")}
-                  >
-                    <Check />
-                    Mark collected
-                  </button>
-                )}
               </div>
-              {o.status === "Planned" &&
+              {["Planned", "Packing", "Ready"].includes(o.status) &&
                 (confirm === o.id ? (
                   <div className="between mt-3">
                     <button className="mini" onClick={() => ask(null)}>
@@ -296,6 +290,58 @@ export function Orders({ store: s }) {
     </>
   );
 }
+function AccountActions({ endSession }) {
+  const dialog = React.useRef(null);
+  const [error, setError] = useState("");
+  function finish(remove) {
+    try {
+      endSession(remove);
+    } catch {
+      setError(
+        "Browser storage is unavailable. Check your browser settings and try again.",
+      );
+    }
+  }
+  return (
+    <div className="account-actions">
+      <button className="cta wide" onClick={() => finish(false)}>
+        <LogOut /> Log out
+      </button>
+      <button
+        className="cta wide delete-account"
+        onClick={() => {
+          setError("");
+          dialog.current.showModal();
+        }}
+      >
+        <Trash2 /> Delete account
+      </button>
+      {error && !dialog.current?.open && <p role="alert">{error}</p>}
+      <dialog
+        ref={dialog}
+        className="delete-confirm"
+        aria-labelledby="delete-heading"
+        aria-describedby="delete-info"
+        onClose={() => setError("")}
+      >
+        <h2 id="delete-heading">Delete account?</h2>
+        <p id="delete-info">
+          This permanently erases your Kozicki demo profile, saved items,
+          basket, orders, quotes and preferences from this browser. This cannot
+          be undone.
+        </p>
+        {error && <p role="alert">{error}</p>}
+        <button className="cta wide" onClick={() => dialog.current.close()}>
+          Cancel
+        </button>
+        <button className="cta wide" onClick={() => finish(true)}>
+          <Trash2 /> Delete permanently
+        </button>
+      </dialog>
+    </div>
+  );
+}
+
 export function Profile({ store: s }) {
   const [draft, edit] = useState(null);
   const { person: p, go } = s;
@@ -370,6 +416,12 @@ export function Profile({ store: s }) {
       </div>
       <section className="panel">
         <Row
+          icon={UserRound}
+          title="Buyer preferences"
+          sub={s.buyer?.label || "Choose a buyer type"}
+          onClick={() => go("Preferences")}
+        />
+        <Row
           icon={Bell}
           title="Notifications"
           sub={s.unread + " unread"}
@@ -391,12 +443,11 @@ export function Profile({ store: s }) {
           onClick={() => go("Contact")}
         />
         <Row icon={Package} title="Wholesale quote" onClick={() => s.bulk()} />
-        <Row icon={BookOpen} title="Replay app tour" onClick={s.tour} />
       </section>
       <p className="hint">
-        This preview stores your activity in this browser. No account or payment
-        details are required.
+        Logging out keeps your demo profile and activity in this browser.
       </p>
+      <AccountActions endSession={s.endSession} />
     </>
   );
 }

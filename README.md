@@ -18,10 +18,13 @@ The interface uses a single scrolling screen, five bottom tabs and a product det
 
 ## Client walkthrough
 
-1. Follow the three welcome slides or skip directly to Home. Replay them from Profile.
+1. Follow or skip the welcome slides. Choose Restaurant and look for “For your menu” on Home. Change the selection in Profile → Buyer preferences.
 2. Explore the catalog, filter for September, and compare Roma Tomatoes with Sweet Corn using the scales. Add one tomato case and two packs of corn. The sample total is CAD 36.
-3. Choose a preferred pickup date and add a note. Review the simulation and place a demo order. Orders supports collection, cancellation and reordering. The bell shows local updates.
+3. Choose a preferred pickup date, time window and note. Review and place a demo order. Open Track order and simulate packing, readiness and collection. Download Invoice PDF to see the saved prices and pickup details.
 4. Create a named list in Saved and add crops. Share opens an email draft. The separate price inquiry uses the real farm email with quantities and notes, excluding demo prices.
+
+5. Open a crop in Explore and choose Trace this crop to see the sample batch. The QR code includes illustrative dates, pack and lot details.
+6. Open Our family farm from Profile. Select 1989 to see Mark and Bonnie, then open the family album.
 
 ## Data and hosting
 
@@ -29,7 +32,6 @@ The interface uses a single scrolling screen, five bottom tabs and a product det
 - [Gran Trade](https://grantrade-stone.pages.dev/) informed the tour and buyer workflows.
 - For a phone installation preview, serve the entire dist directory over HTTPS at its own site or subdirectory, keeping index.html, app.webmanifest, sw.js and all PNG icons together. Open the directory URL, then use the phone browser's Install app or Add to Home Screen option. The standalone HTML also runs directly from disk without the installation features.
 - Use fictional buyer details when presenting. Profile, lists, notes and order data are local to one browser. Clearing site data resets the demo. Use an approved backend and authenticated accounts before accepting real orders.
-# kozickiproduce-final
 
 ## Seasonal and wholesale showcase
 

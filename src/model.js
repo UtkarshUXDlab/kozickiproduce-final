@@ -62,7 +62,7 @@ export function today() {
     .toISOString()
     .slice(0, 10);
 }
-export function inquiry(cart, date, note, person) {
+export function inquiry(cart, date, note, person, slot) {
   const message = [
     "Hello Joe,",
     "Could you confirm availability, pack sizes and pricing for these quantities?",
@@ -70,6 +70,9 @@ export function inquiry(cart, date, note, person) {
       .map((c) => c.q + " × " + c.name + " (" + c.pack + ")")
       .join("\n"),
     date && "Preferred pickup date: " + date,
+    date &&
+      slot &&
+      "Preferred pickup window: " + slot + " (Waterford local time)",
     note,
     "Thank you" + (person.name ? ",\n" + person.name : ""),
     person.business,

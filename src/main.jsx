@@ -36,6 +36,13 @@ import { Showcase, SeasonShelf, Harvest, Product } from "./Harvest";
 import { Wholesale, blankQuote } from "./Wholesale";
 import { total } from "./model";
 import "./showcase.css";
+import {
+  buyers,
+  BuyerPicker,
+  Journey,
+  Recommendations,
+} from "./Experience";
+import "./experience.css";
 
 const pages = [
   ["Home", House],
@@ -127,7 +134,64 @@ function Contacts() {
     </section>
   );
 }
-function App() {
+const logoutKey = "kozicki-logged-out";
+function Session() {
+  const [loggedOut, setLoggedOut] = useState(() => {
+    try {
+      return localStorage.getItem(logoutKey) === "true";
+    } catch {
+      return false;
+    }
+  });
+  const [version, reset] = useState(0);
+  useEffect(() => {
+    function sync(event) {
+      if (event.key === logoutKey) setLoggedOut(event.newValue === "true");
+      if (event.key === "kozicki-tour" && event.newValue === null)
+        reset((n) => n + 1);
+    }
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
+  function endSession(remove) {
+    if (remove) {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith("kozicki-")) localStorage.removeItem(key);
+      }
+      reset((n) => n + 1);
+    } else {
+      localStorage.setItem(logoutKey, "true");
+      setLoggedOut(true);
+    }
+  }
+  if (!loggedOut) return <App key={version} endSession={endSession} />;
+  return (
+    <section className="logged-out">
+      <header>
+        <div className="wrap flex items-center">
+          <Brand />
+        </div>
+      </header>
+      <div className="wrap">
+        <h1>You're logged out</h1>
+        <p>
+          Your demo profile is saved in this browser. Anyone using this browser
+          can reopen it without a password.
+        </p>
+        <button
+          className="cta wide"
+          onClick={() => {
+            localStorage.removeItem(logoutKey);
+            setLoggedOut(false);
+          }}
+        >
+          Log back in <ArrowRight />
+        </button>
+      </div>
+    </section>
+  );
+}
+function App({ endSession }) {
   const [page, setPage] = useState("Home"),
     [group, setGroup] = useState("All"),
     [query, setQuery] = useState(""),
@@ -163,6 +227,9 @@ function App() {
       page: "Explore",
     },
   ]);
+  const [buyerId, setBuyerId] = useLocal("buyer-type", "");
+  const buyer = buyers.find((b) => b.id === buyerId);
+  const [slot, setSlot] = useLocal("pickup-window", "");
   const [finished, finish] = useLocal("tour", false);
   const [compare, choose] = useState([]),
     [date, setDate] = useLocal("pickup-date", ""),
@@ -316,6 +383,7 @@ function App() {
   function adjust(id, q) {
     if (q === 0 && lines(cart).length === 1) {
       setDate("");
+      setSlot("");
       setNote("");
     }
     setCart((old) => {
@@ -357,6 +425,7 @@ function App() {
       cart,
       date,
       note,
+      slot: date ? slot : "",
       snapshot: lines(cart).map(({ id, name, price, pack, q }) => ({
         id,
         name,
@@ -373,6 +442,7 @@ function App() {
     activity(o);
     setCart({});
     setDate("");
+    setSlot("");
     setNote("");
     setOrderTab("Orders");
     go("Orders");
@@ -475,6 +545,10 @@ function App() {
   );
 
   const store = {
+    endSession,
+    buyer,
+    slot,
+    setSlot,
     watch,
     track,
     openCrop,
@@ -525,7 +599,6 @@ function App() {
     unread,
     updates,
     setUpdates,
-    tour: () => finish(false),
     cards,
     group,
     setGroup,
@@ -548,6 +621,9 @@ function App() {
         }}
       />
     );
+  if (!buyerId) return <BuyerPicker brand={<Brand />} onDone={setBuyerId} />;
+  const recommended = buyer ? buyer.ids.slice(0, 2) : [];
+  const remaining = catalog.filter((c) => !recommended.includes(c.id));
   return (
     <>
       <header>
@@ -588,6 +664,7 @@ function App() {
           <>
             <Showcase s={store} />
             <SeasonShelf s={store} />
+            <Recommendations s={store} />
             <div className="heading">
               <h2>Explore produce</h2>
               <div className="rail-controls">
@@ -636,7 +713,7 @@ function App() {
                 View all <ArrowRight />
               </button>
             </div>
-            {cards(catalog.slice(0, 2))}
+            {cards(remaining.slice(0, 2))}
             <Demo />
             <section className="panel">
               <Row
@@ -652,7 +729,7 @@ function App() {
                 View all <ArrowRight />
               </button>
             </div>
-            {cards(catalog.slice(2, 6))}
+            {cards(remaining.slice(2, 6))}
             {recent.length > 0 && (
               <>
                 <div className="heading">
@@ -680,6 +757,7 @@ function App() {
         )}
         {[
           "Our Farm",
+          "Preferences",
           "Contact",
           "Calendar",
           "Alerts",
@@ -705,28 +783,16 @@ function App() {
           <Basket store={store} review={page === "Review"} />
         )}
         {page === "Contact" && <Contacts />}
-        {page === "Our Farm" && (
-          <section className="info">
-            <h1>Our family farm</h1>
-            <img
-              className="rounded-2xl mb-6 w-full"
-              src={photo(1)}
-              alt="Rows of crops at Kozicki Produce"
-            />
-            <h2>Three generations in Ontario</h2>
-            <p>
-              In 1941, Joseph Kozicki moved to Ontario, where he grew tomatoes
-              and cucumbers for local processors.
-            </p>
-            <p>
-              His son Mark took over in 1989. Together, Mark and Bonnie raised a
-              family and grew the farm and a trucking business. In 2016, a third
-              generation joined the fields in Waterford.
-            </p>
-            <button className="cta" onClick={() => go("Contact")}>
-              Contact the family <ArrowRight />
-            </button>
-          </section>
+        {page === "Our Farm" && <Journey s={store} />}
+        {page === "Preferences" && (
+          <BuyerPicker
+            buyer={buyer}
+            onDone={(id) => {
+              setBuyerId(id);
+              back();
+              notify("Buyer preferences saved");
+            }}
+          />
         )}
       </main>
       {toast && (
@@ -786,4 +852,4 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(<Session />);

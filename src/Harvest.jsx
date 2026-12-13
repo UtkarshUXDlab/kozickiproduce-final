@@ -1,3 +1,5 @@
+import { Trace } from "./Experience";
+import { QrCode } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -573,6 +575,7 @@ export function Harvest({ s }) {
   );
 }
 export function Product({ s, c }) {
+  const [trace, showTrace] = useState(false);
   const [zoom, setZoom] = useState(false);
   const on = s.saved.includes(c.id);
   const current = c.available(s.calendarMonth);
@@ -606,6 +609,15 @@ export function Product({ s, c }) {
           </button>
         </div>
         <p>{c.description}</p>
+        {trace ? (
+          <Trace crop={c} close={() => showTrace(false)} />
+        ) : (
+          <button className="trace-launch" onClick={() => showTrace(true)}>
+            <QrCode size={22} />
+            Trace this crop <small>Sample QR</small>
+            <ChevronRight size={16} />
+          </button>
+        )}
         <section className="season-band">
           <div className="between">
             <strong>{c.season} · Ontario</strong>

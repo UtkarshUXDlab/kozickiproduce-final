@@ -605,3 +605,66 @@ main:has(+ .toast + .tray) {
 .search input[type="search"] {
   font-size: 16px;
 }
+
+.chips.category-slider {
+  position: relative;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  user-select: none;
+  -webkit-user-select: none;
+  padding-block: 5px;
+  margin-block: 10px;
+}
+.category-slider::-webkit-scrollbar {
+  display: none;
+}
+.category-slider button {
+  white-space: nowrap;
+  cursor: grab;
+  outline-offset: -3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .category-slider:not([data-dragging]) {
+    scroll-behavior: smooth;
+  }
+}
+.category-slider[data-dragging],
+.category-slider[data-dragging] button {
+  cursor: grabbing;
+}
+
+.account-actions,
+.delete-confirm[open] {
+  display: grid;
+  gap: 10px;
+}
+.account-actions {
+  margin: 14px 0 6px;
+}
+.account-actions .delete-account {
+  background: #fff8f5;
+  border: 1px solid #efd3ca;
+  color: #a12b22;
+}
+.delete-confirm {
+  padding: 26px 22px calc(24px + env(safe-area-inset-bottom));
+}
+.delete-confirm .cta:last-child {
+  background: #a12b22;
+  color: white;
+}
+.logged-out {
+  overflow-y: auto;
+}
+.logged-out > .wrap {
+  padding: 12% 4%;
+}
+.logged-out p,
+.delete-confirm p {
+  color: #526359;
+  line-height: 1.55;
+  margin-bottom: 15px;
+  font-size: 15px;
+}

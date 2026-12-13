@@ -1,3 +1,4 @@
+import { FilterSlider } from "./FilterSlider";
 import React, { useState, useRef } from "react";
 import {
   ArrowRight,
@@ -222,17 +223,12 @@ export function Explore({ store: s }) {
           </div>
         </div>
       )}
-      <div className="chips">
-        {["All", ...groups.map((c) => c.group)].map((g) => (
-          <button
-            key={g}
-            aria-pressed={g === group}
-            onClick={() => setGroup(g)}
-          >
-            {g}
-          </button>
-        ))}
-      </div>
+      <FilterSlider
+        label="Produce categories"
+        options={["All", ...groups.map((c) => c.group)]}
+        value={group}
+        onChange={setGroup}
+      />
       <div className="between mb-3 text-sm">
         <span>
           {items.length} {items.length === 1 ? "crop" : "crops"}{" "}
